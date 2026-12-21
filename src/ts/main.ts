@@ -13,6 +13,7 @@ import {
 } from './data';
 import { Step, StepInput } from './types';
 import { initClickTracking, track } from './analytics';
+import { HeatLevel, YEAR_WEEKS, buildWeeks, renderYearHeatmap, summarizeWeeks } from './year-heatmap';
 import { initTextareas, autoGrow, renderMemoView } from './memo-ui';
 import { renderRankCard, announceRankUp, celebrate, showPopup, pickOne } from './wakuwaku';
 
@@ -421,6 +422,22 @@ function renderGrow(): void {
   $('grow-days').textContent = String(activeDays(steps).size);
   $('grow-best').textContent = String(bestStreak(steps));
   $('grow-since').textContent = first ? String(daysBetween(first, todayKey()) + 1) : '0';
+
+  // この1年（日ごとのヒートマップ）
+  const today = todayKey();
+  const perDay = new Map<string, number>();
+  steps.forEach((st) => perDay.set(st.date, (perDay.get(st.date) ?? 0) + 1));
+  const year = summarizeWeeks(buildWeeks(today, YEAR_WEEKS, true), (key) => perDay.has(key));
+  renderYearHeatmap($('year-heatmap'), {
+    today,
+    mondayFirst: true,
+    levelOf: (key) => Math.min(4, perDay.get(key) ?? 0) as HeatLevel,
+    labelOf: (key) => {
+      const n = perDay.get(key) ?? 0;
+      return n > 0 ? `${labelOf(key)} 前進${n}個` : `${labelOf(key)} 記録なし`;
+    },
+    summary: year.days > 0 ? `この1年で前進した日 ${year.days}日・いちばん長い連続 ${year.best}日` : 'まだ前進の記録がありません',
+  });
 
   // 月ごと（直近6か月）
   const months = monthlyCounts(steps, 6);
