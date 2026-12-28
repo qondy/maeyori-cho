@@ -5,10 +5,12 @@
 @import 'wakuwaku';
 @import 'app';
 @import 'heatmap';
+@import 'webpush';
 
 :root {
   --memo-accent: #{$color-primary-ink};
   --waku-accent: #{$color-primary-ink};
+  --webpush-accent: #{$color-primary-ink};
 }
 
 /* iOS Safari: inputへのフォーカス時の自動拡大を防ぐ(16px未満だと発生) */
@@ -16,4 +18,8 @@
   input, textarea, select {
     font-size: 16px !important;
   }
+}
+
+.push-box {
+  margin-top: 24px;
 }

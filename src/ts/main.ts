@@ -16,6 +16,8 @@ import { initClickTracking, track } from './analytics';
 import { HeatLevel, YEAR_WEEKS, buildWeeks, renderYearHeatmap, summarizeWeeks } from './year-heatmap';
 import { initTextareas, autoGrow, renderMemoView } from './memo-ui';
 import { renderRankCard, announceRankUp, celebrate, showPopup, pickOne } from './wakuwaku';
+import { db } from './firebase';
+import { mountPushPanel, forgetPushOnLogout } from './webpush';
 
 initClickTracking();
 
@@ -31,6 +33,7 @@ const userAvatar = $<HTMLImageElement>('user-avatar');
 const userName = $('user-name');
 const btnGoogleLogin = $<HTMLButtonElement>('btn-google-login');
 const btnLogout = $<HTMLButtonElement>('btn-logout');
+const pushBox = $('push-box');
 
 const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tabs__btn'));
 const panels = Array.from(document.querySelectorAll<HTMLElement>('.panel'));
@@ -717,12 +720,19 @@ btnGoogleLogin.addEventListener('click', async () => {
   }
 });
 
+let loggingOut = false;
 btnLogout.addEventListener('click', async () => {
+  if (loggingOut) return;
+  loggingOut = true;
   try {
+    // この端末に前の人の通知が届き続けないよう、ログアウトの前に通知の登録を外す
+    if (state.uid) await forgetPushOnLogout(db, state.uid);
     await logout();
   } catch (err) {
     console.error(err);
     showToast('ログアウトに失敗しました');
+  } finally {
+    loggingOut = false;
   }
 });
 
@@ -750,6 +760,13 @@ onAuthChange((user: User | null) => {
   userName.textContent = user.displayName ?? '';
   switchView('home');
 
+  state.unsubscribers.push(mountPushPanel({
+    box: pushBox,
+    db,
+    user,
+    description: '毎晩21時ごろ、きょうの前進をまだ記録していないときにお知らせします。',
+    onTrack: (name) => track(name),
+  }));
   state.unsubscribers.push(subscribeSteps(user.uid, (items) => {
     state.steps = items;
     state.loaded = true;
